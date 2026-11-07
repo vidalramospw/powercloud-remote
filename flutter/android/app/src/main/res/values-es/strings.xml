@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Permite que el técnico al que le diste acceso toque y escriba en tu teléfono durante una sesión de PowerCloud Remote que aceptaste.</string>
+</resources>
