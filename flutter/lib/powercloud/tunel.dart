@@ -41,56 +41,61 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
   if (!await pcExigirSesion()) return;
   final id = await pcResolveAlias(idOAlias.replaceAll(' ', ''));
   if (id == null) return;
-  final clave = TextEditingController();
-  var oculto = true;
+  // Con una contraseña recordada en esta PC para este equipo se entra directo, sin preguntar
+  // (si deja de servir, el visor la olvida y la proxima vez se pide de nuevo).
+  var texto = '';
   var recordar = bind.mainGetLocalOption(key: 'pc-engine-recordar') == 'Y';
-  final aceptado = await gFFI.dialogManager.show<bool>((setState, close, context) {
-    return CustomAlertDialog(
-      title: Row(children: [
-        const Icon(Icons.desktop_windows_outlined),
-        const SizedBox(width: 10),
-        Expanded(child: Text(pcT('PowerCloud remote desktop to %s', formatID(id)))),
-      ]),
-      content: SizedBox(
-        width: 420,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: clave,
-            autofocus: true,
-            obscureText: oculto,
-            decoration: InputDecoration(
-              labelText: pcT('Password'),
-              helperText: pcT('Leave it empty to use the remembered one, or so the person at the device accepts'),
-              helperMaxLines: 2,
-              suffixIcon: IconButton(
-                icon: Icon(oculto ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                onPressed: () => setState(() => oculto = !oculto),
-              ),
-            ),
-            onSubmitted: (_) => close(true),
-          ),
-          const SizedBox(height: 8),
-          CheckboxListTile(
-            value: recordar,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text(pcT('Remember password on this PC')),
-            onChanged: (v) => setState(() => recordar = v ?? false),
-          ),
+  if (!await _tieneRecordada(visor, id)) {
+    final clave = TextEditingController();
+    var oculto = true;
+    final aceptado = await gFFI.dialogManager.show<bool>((setState, close, context) {
+      return CustomAlertDialog(
+        title: Row(children: [
+          const Icon(Icons.desktop_windows_outlined),
+          const SizedBox(width: 10),
+          Expanded(child: Text(pcT('PowerCloud remote desktop to %s', formatID(id)))),
         ]),
-      ),
-      actions: [
-        dialogButton('Cancel', onPressed: () => close(false), isOutline: true),
-        dialogButton('Connect', onPressed: () => close(true)),
-      ],
-      onSubmit: () => close(true),
-      onCancel: () => close(false),
-    );
-  });
-  final texto = clave.text;
-  clave.dispose();
-  if (aceptado != true) return;
-  await bind.mainSetLocalOption(key: 'pc-engine-recordar', value: recordar ? 'Y' : '');
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: clave,
+              autofocus: true,
+              obscureText: oculto,
+              decoration: InputDecoration(
+                labelText: pcT('Password'),
+                helperText: pcT('Leave it empty to use the remembered one, or so the person at the device accepts'),
+                helperMaxLines: 2,
+                suffixIcon: IconButton(
+                  icon: Icon(oculto ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => oculto = !oculto),
+                ),
+              ),
+              onSubmitted: (_) => close(true),
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              value: recordar,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(pcT('Remember password on this PC')),
+              onChanged: (v) => setState(() => recordar = v ?? false),
+            ),
+          ]),
+        ),
+        actions: [
+          dialogButton('Cancel', onPressed: () => close(false), isOutline: true),
+          dialogButton('Connect', onPressed: () => close(true)),
+        ],
+        onSubmit: () => close(true),
+        onCancel: () => close(false),
+      );
+    });
+    texto = clave.text;
+    clave.dispose();
+    if (aceptado != true) return;
+    await bind.mainSetLocalOption(key: 'pc-engine-recordar', value: recordar ? 'Y' : '');
+  }
   final tecnico = gFFI.userModel.userName.value.isNotEmpty
       ? gFFI.userModel.userName.value
       : Platform.localHostname;
@@ -117,6 +122,16 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
     );
   } catch (e) {
     showToast('$e');
+  }
+}
+
+/// El visor tiene guardada (cifrada) una contraseña para este equipo.
+Future<bool> _tieneRecordada(String visor, String id) async {
+  try {
+    final r = await Process.run(visor, ['--id', id, '--tiene-recordada']);
+    return r.exitCode == 0;
+  } catch (_) {
+    return false;
   }
 }
 
