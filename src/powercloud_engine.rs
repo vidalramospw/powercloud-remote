@@ -121,6 +121,25 @@ fn ejecutar(agente: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Sesiones de Windows (consola y RDP) para elegir desde el escritorio propio, igual que la sesion
+/// de siempre: solo instalado, con "compartir RDP" y si hay mas de una.
+fn sesiones_windows() -> serde_json::Value {
+    #[cfg(windows)]
+    {
+        let actual = crate::platform::get_current_process_session_id();
+        let lista = crate::platform::get_available_sessions(true);
+        if crate::platform::is_installed() && crate::platform::is_share_rdp() && lista.len() > 1 {
+            if let Some(actual) = actual {
+                return serde_json::json!({
+                    "actual": actual,
+                    "lista": lista.iter().map(|s| serde_json::json!({"sid": s.sid, "nombre": s.name})).collect::<Vec<_>>(),
+                });
+            }
+        }
+    }
+    serde_json::Value::Null
+}
+
 fn enviar(entrada: &Entrada, linea: &str) -> bool {
     let mut e = entrada.lock().unwrap();
     writeln!(e, "{linea}").and_then(|_| e.flush()).is_ok()
@@ -131,6 +150,19 @@ fn evento(rt: &Handle, entrada: &Entrada, v: &serde_json::Value) {
     let n = v["n"].as_u64().unwrap_or_default();
     let texto = |k: &str| v[k].as_str().unwrap_or_default().to_owned();
     match v["t"].as_str() {
+        // El tecnico eligio otra sesion de Windows: el servidor (y el agente con el) pasa a esa sesion.
+        #[cfg(windows)]
+        Some("cambiar_sesion") => {
+            if let Some(sid) = v["sid"].as_u64() {
+                let sid = sid as u32;
+                let valida = crate::platform::get_available_sessions(false).iter().any(|s| s.sid == sid);
+                if valida && crate::platform::is_installed() && crate::platform::is_share_rdp() {
+                    std::thread::spawn(move || {
+                        let _ = crate::ipc::connect_to_user_session(Some(sid));
+                    });
+                }
+            }
+        }
         Some("solicitud") => mostrar(rt, entrada, n, texto("tecnico"), texto("ip"), texto("destino"), false),
         Some("abierto") => {
             if !TUNELES.lock().unwrap().contains_key(&n) {
@@ -270,6 +302,12 @@ fn estado() -> String {
         "portapapeles": crate::server::Connection::is_permission_enabled_locally("enable-clipboard"),
         "archivos": crate::server::Connection::is_permission_enabled_locally("enable-file-transfer"),
         "audio": crate::server::Connection::is_permission_enabled_locally("enable-audio"),
+        "terminal": crate::server::Connection::is_permission_enabled_locally("enable-terminal"),
+        "camara": crate::server::Connection::is_permission_enabled_locally("enable-camera"),
+        "reinicio": crate::server::Connection::is_permission_enabled_locally("enable-remote-restart"),
+        "grabacion": crate::server::Connection::is_permission_enabled_locally("enable-record-session"),
+        "bloqueo": crate::server::Connection::is_permission_enabled_locally("enable-block-input"),
+        "sesiones": sesiones_windows(),
         "aprobacion": Config::get_option("approve-mode"),
         "sal": sal,
         "temporal": temporal,
