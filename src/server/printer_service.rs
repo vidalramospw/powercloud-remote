@@ -144,6 +144,11 @@ fn get_prn_data(dur_mills: u32) -> ResultType<Vec<u8>> {
     }
 }
 
+/// Documento pendiente de la impresora (vacio si no hay); lo usa el motor propio de PowerCloud.
+pub fn tomar(dur_mills: u32) -> Vec<u8> {
+    get_prn_data(dur_mills).unwrap_or_default()
+}
+
 pub fn new(name: String) -> GenericService {
     let svc = EmptyExtraFieldService::new(name, false);
     GenericService::run(&svc.clone(), run);

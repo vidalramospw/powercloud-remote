@@ -18,11 +18,20 @@ use hbb_common::tokio::{runtime::Handle, sync::mpsc};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{ChildStdin, Command, Stdio};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-type Entrada = Arc<Mutex<ChildStdin>>;
+/// Hacia el agente: su entrada estandar o, si se relanzo como administrador, el puerto local.
+type Entrada = Arc<Mutex<Box<dyn Write + Send>>>;
+
+/// Sesiones del motor propio que usan la impresora remota, y la entrada del agente actual.
+static IMPRESORA: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ENTRADA_ACTUAL: Mutex<Option<Entrada>> = Mutex::new(None);
+
+/// El tecnico pidio permisos de administrador (version portable): se relanza el agente elevado.
+static ELEVAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Ids de conexion para la ventana de conexiones, lejos de los de las sesiones normales.
 const ID_BASE: i32 = 1_000_000_000;
@@ -49,6 +58,8 @@ pub fn iniciar() {
     if !agente.exists() {
         return;
     }
+    #[cfg(all(windows, feature = "flutter"))]
+    leer_impresora();
     let _ = std::thread::Builder::new().name("powercloud-engine".into()).spawn(move || loop {
         if let Err(e) = ejecutar(&agente) {
             log::warn!("PowerCloud Engine: {e}");
@@ -86,21 +97,17 @@ fn ejecutar(agente: &Path) -> std::io::Result<()> {
         let _ = hijo.kill();
         return Ok(());
     };
-    let entrada: Entrada = Arc::new(Mutex::new(entrada));
+    let entrada: Entrada = Arc::new(Mutex::new(Box::new(entrada)));
+    *ENTRADA_ACTUAL.lock().unwrap() = Some(entrada.clone());
+    IMPRESORA.store(0, Ordering::Relaxed);
+    // Mientras se lean lineas del agente, sigue vivo.
+    let mut vivo = Arc::new(AtomicBool::new(true));
     if let Some(salida) = hijo.stdout.take() {
-        let entrada = entrada.clone();
-        let handle = rt.handle().clone();
-        std::thread::spawn(move || {
-            for linea in BufReader::new(salida).lines().map_while(Result::ok) {
-                log::info!("PowerCloud Engine: {linea}");
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&linea) {
-                    evento(&handle, &entrada, &v);
-                }
-            }
-        });
+        leer_agente(Box::new(salida), entrada.clone(), rt.handle().clone(), vivo.clone());
     }
+    let mut hijo = Some(hijo);
     let mut anterior = String::new();
-    loop {
+    'principal: loop {
         let actual = estado();
         if actual != anterior {
             if !enviar(&entrada, &actual) {
@@ -108,13 +115,38 @@ fn ejecutar(agente: &Path) -> std::io::Result<()> {
             }
             anterior = actual;
         }
-        if hijo.try_wait()?.is_some() {
-            break;
+        for _ in 0..10 {
+            if !vivo.load(Ordering::Relaxed) {
+                break 'principal;
+            }
+            #[cfg(windows)]
+            if ELEVAR.swap(false, Ordering::Relaxed) {
+                match elevar(agente) {
+                    Ok(tcp) => {
+                        // El agente elevado toma el lugar del anterior (se le manda la configuracion).
+                        let lector = tcp.try_clone()?;
+                        *entrada.lock().unwrap() = Box::new(tcp);
+                        let nuevo = Arc::new(AtomicBool::new(true));
+                        leer_agente(Box::new(lector), entrada.clone(), rt.handle().clone(), nuevo.clone());
+                        if let Some(mut h) = hijo.take() {
+                            let _ = h.kill();
+                            let _ = h.wait();
+                        }
+                        vivo = nuevo;
+                        anterior.clear();
+                        log::info!("PowerCloud Engine: agente relanzado como administrador");
+                        continue 'principal;
+                    }
+                    Err(e) => log::warn!("PowerCloud Engine: no se elevo el agente: {e}"),
+                }
+            }
+            std::thread::sleep(Duration::from_millis(300));
         }
-        std::thread::sleep(Duration::from_secs(3));
     }
-    let _ = hijo.kill();
-    let _ = hijo.wait();
+    if let Some(mut h) = hijo {
+        let _ = h.kill();
+        let _ = h.wait();
+    }
     for (_, tx) in TUNELES.lock().unwrap().drain() {
         let _ = tx.send(Data::Close);
     }
@@ -158,6 +190,107 @@ fn pantalla_virtual_disponible() -> bool {
     }
 }
 
+/// Impresora remota para el motor propio: mientras haya sesiones que la usen, los documentos de
+/// "PowerCloud Remote Printer" se guardan y se le pasan al agente, que los manda al tecnico.
+#[cfg(all(windows, feature = "flutter"))]
+fn leer_impresora() {
+    let _ = std::thread::Builder::new().name("powercloud-engine-impresora".into()).spawn(|| {
+        let carpeta = Config::path("engine").join("impresiones");
+        let mut limpieza = std::time::Instant::now();
+        loop {
+            if IMPRESORA.load(Ordering::Relaxed) > 0 {
+                let datos = crate::server::printer_service::tomar(1000);
+                if !datos.is_empty() {
+                    let _ = std::fs::create_dir_all(&carpeta);
+                    let marca = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+                    let ruta = carpeta.join(format!("{marca}.xps"));
+                    if std::fs::write(&ruta, &datos).is_ok() {
+                        log::info!("PowerCloud Engine: documento de la impresora remota ({} B)", datos.len());
+                        if let Some(e) = ENTRADA_ACTUAL.lock().unwrap().clone() {
+                            enviar(&e, &serde_json::json!({"t": "impresion", "ruta": ruta}).to_string());
+                        }
+                    }
+                }
+            }
+            // Los documentos ya enviados se borran a los 10 minutos.
+            if limpieza.elapsed() > Duration::from_secs(60) {
+                limpieza = std::time::Instant::now();
+                if let Ok(l) = std::fs::read_dir(&carpeta) {
+                    for e in l.flatten() {
+                        if e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d > Duration::from_secs(600)) {
+                            let _ = std::fs::remove_file(e.path());
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+    });
+}
+
+/// Lee las lineas (eventos) del agente en un hilo; al terminar marca `vivo` en falso.
+fn leer_agente(lector: Box<dyn std::io::Read + Send>, entrada: Entrada, handle: Handle, vivo: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        for linea in BufReader::new(lector).lines().map_while(Result::ok) {
+            log::info!("PowerCloud Engine: {linea}");
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&linea) {
+                evento(&handle, &entrada, &v);
+            }
+        }
+        vivo.store(false, Ordering::Relaxed);
+    });
+}
+
+/// Relanza el agente como administrador (Windows le muestra a la persona el aviso de permisos) y
+/// espera que se conecte al puerto local con el secreto. Solo version portable.
+#[cfg(windows)]
+fn elevar(agente: &Path) -> std::io::Result<std::net::TcpStream> {
+    use std::os::windows::ffi::OsStrExt;
+    let escucha = std::net::TcpListener::bind("127.0.0.1:0")?;
+    let puerto = escucha.local_addr()?.port();
+    let secreto = format!("{:032x}", hbb_common::rand::random::<u128>());
+    let datos = Config::path("engine");
+    let parametros = format!(
+        "--datos \"{}\" integrado --puente 127.0.0.1:{puerto} --secreto {secreto}",
+        datos.display().to_string().trim_end_matches('\\')
+    );
+    let ancho = |t: &std::ffi::OsStr| t.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let (verbo, archivo, params) = (ancho("runas".as_ref()), ancho(agente.as_os_str()), ancho(parametros.as_ref()));
+    // SAFETY: cadenas terminadas en cero que viven durante la llamada.
+    let r = unsafe {
+        winapi::um::shellapi::ShellExecuteW(
+            std::ptr::null_mut(),
+            verbo.as_ptr(),
+            archivo.as_ptr(),
+            params.as_ptr(),
+            std::ptr::null(),
+            winapi::um::winuser::SW_HIDE,
+        )
+    } as isize;
+    if r <= 32 {
+        return Err(std::io::Error::other(format!("la persona no acepto los permisos de administrador ({r})")));
+    }
+    escucha.set_nonblocking(true)?;
+    let limite = std::time::Instant::now() + Duration::from_secs(60);
+    while std::time::Instant::now() < limite {
+        match escucha.accept() {
+            Ok((s, _)) => {
+                s.set_nonblocking(false)?;
+                s.set_read_timeout(Some(Duration::from_secs(5)))?;
+                let mut linea = String::new();
+                let mut lector = BufReader::new(s.try_clone()?);
+                if lector.read_line(&mut linea).is_ok() && linea.trim() == secreto {
+                    s.set_read_timeout(None)?;
+                    return Ok(s);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("el agente elevado no se conecto"))
+}
+
 fn enviar(entrada: &Entrada, linea: &str) -> bool {
     let mut e = entrada.lock().unwrap();
     writeln!(e, "{linea}").and_then(|_| e.flush()).is_ok()
@@ -179,6 +312,48 @@ fn evento(rt: &Handle, entrada: &Entrada, v: &serde_json::Value) {
                         let _ = crate::ipc::connect_to_user_session(Some(sid));
                     });
                 }
+            }
+        }
+        // Intercambiar lados: se abre el visor del motor propio, en la sesion del usuario, hacia la PC
+        // del tecnico con el permiso de un uso (el agente ya valido los datos).
+        #[cfg(windows)]
+        Some("intercambiar") => {
+            let (id, codigo, relay) = (
+                v["id"].as_str().unwrap_or_default().to_string(),
+                v["codigo"].as_str().unwrap_or_default().to_string(),
+                v["relay"].as_str().unwrap_or_default().to_string(),
+            );
+            let seguro = |t: &str, extra: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c));
+            if seguro(&id, "-_") && seguro(&codigo, "") && seguro(&relay, ":/.-_") {
+                if let Ok(exe) = std::env::current_exe() {
+                    let visor = exe.with_file_name("pce-visor.exe");
+                    let token = format!("intercambio:{codigo}");
+                    std::thread::spawn(move || {
+                        let r = crate::platform::run_exe_in_cur_session(
+                            &visor.to_string_lossy(),
+                            vec!["--id", &id, "--relay", &relay, "--token", &token, "--tecnico", "Intercambio"],
+                            true,
+                        );
+                        if let Err(e) = r {
+                            log::warn!("PowerCloud Engine: intercambio de lados: {e}");
+                        }
+                    });
+                }
+            }
+        }
+        // Sesiones del motor propio que usan la impresora remota.
+        Some("impresora") => {
+            if v["activa"].as_bool().unwrap_or(false) {
+                IMPRESORA.fetch_add(1, Ordering::Relaxed);
+            } else {
+                let _ = IMPRESORA.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| Some(n.saturating_sub(1)));
+            }
+        }
+        // El tecnico pide permisos de administrador: solo en la version portable sin elevar.
+        #[cfg(windows)]
+        Some("elevar") => {
+            if !crate::platform::is_installed() && !crate::platform::is_elevated(None).unwrap_or(false) {
+                ELEVAR.store(true, Ordering::Relaxed);
             }
         }
         // El tecnico agrega o quita una pantalla virtual (la quita sola al terminar la sesion).
@@ -339,6 +514,7 @@ fn estado() -> String {
         "audio": crate::server::Connection::is_permission_enabled_locally("enable-audio"),
         "terminal": crate::server::Connection::is_permission_enabled_locally("enable-terminal"),
         "camara": crate::server::Connection::is_permission_enabled_locally("enable-camera"),
+        "impresora": crate::server::Connection::is_permission_enabled_locally("enable-remote-printer"),
         "reinicio": crate::server::Connection::is_permission_enabled_locally("enable-remote-restart"),
         "grabacion": crate::server::Connection::is_permission_enabled_locally("enable-record-session"),
         "bloqueo": crate::server::Connection::is_permission_enabled_locally("enable-block-input"),

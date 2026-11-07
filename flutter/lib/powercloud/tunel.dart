@@ -110,6 +110,8 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
         // El visor guarda solo el hash de la contrasena, cifrado para este usuario de Windows.
         if (recordar) 'PCE_RECORDAR': '1',
         ...await _proxy(),
+        // ID de esta PC: permite "Intercambiar lados" (el equipo se conecta a esta PC).
+        'PCE_ID_PROPIO': await bind.mainGetMyId(),
       },
       mode: ProcessStartMode.detached,
     );
