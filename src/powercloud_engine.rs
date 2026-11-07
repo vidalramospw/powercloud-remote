@@ -140,6 +140,18 @@ fn sesiones_windows() -> serde_json::Value {
     serde_json::Value::Null
 }
 
+/// Pantalla virtual (controlador de la app) disponible: Windows 10 2004 o posterior e instalado.
+fn pantalla_virtual_disponible() -> bool {
+    #[cfg(windows)]
+    {
+        crate::virtual_display_manager::is_virtual_display_supported() && crate::platform::is_installed()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 fn enviar(entrada: &Entrada, linea: &str) -> bool {
     let mut e = entrada.lock().unwrap();
     writeln!(e, "{linea}").and_then(|_| e.flush()).is_ok()
@@ -161,6 +173,23 @@ fn evento(rt: &Handle, entrada: &Entrada, v: &serde_json::Value) {
                         let _ = crate::ipc::connect_to_user_session(Some(sid));
                     });
                 }
+            }
+        }
+        // El tecnico agrega o quita una pantalla virtual (la quita sola al terminar la sesion).
+        #[cfg(windows)]
+        Some("pantalla_virtual") => {
+            let activa = v["activa"].as_bool().unwrap_or(false);
+            if pantalla_virtual_disponible() {
+                std::thread::spawn(move || {
+                    let r = if activa {
+                        crate::virtual_display_manager::plug_in_monitor(0, Vec::new())
+                    } else {
+                        crate::virtual_display_manager::plug_out_monitor(-1, false, false)
+                    };
+                    if let Err(e) = r {
+                        log::warn!("PowerCloud Engine: pantalla virtual: {e}");
+                    }
+                });
             }
         }
         Some("solicitud") => mostrar(rt, entrada, n, texto("tecnico"), texto("ip"), texto("destino"), false),
@@ -308,6 +337,7 @@ fn estado() -> String {
         "grabacion": crate::server::Connection::is_permission_enabled_locally("enable-record-session"),
         "bloqueo": crate::server::Connection::is_permission_enabled_locally("enable-block-input"),
         "sesiones": sesiones_windows(),
+        "pantalla_virtual": pantalla_virtual_disponible(),
         "aprobacion": Config::get_option("approve-mode"),
         "sal": sal,
         "temporal": temporal,
