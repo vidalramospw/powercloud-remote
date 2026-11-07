@@ -140,6 +140,12 @@ fn sesiones_windows() -> serde_json::Value {
     serde_json::Value::Null
 }
 
+fn ip_directa_puerto() -> u16 {
+    let p = Config::get_option("direct-access-port").parse::<i32>().unwrap_or(0);
+    let p = if p > 0 { p } else { hbb_common::config::RENDEZVOUS_PORT + 2 };
+    (p + 10).clamp(1, 65535) as u16
+}
+
 /// Pantalla virtual (controlador de la app) disponible: Windows 10 2004 o posterior e instalado.
 fn pantalla_virtual_disponible() -> bool {
     #[cfg(windows)]
@@ -338,6 +344,14 @@ fn estado() -> String {
         "bloqueo": crate::server::Connection::is_permission_enabled_locally("enable-block-input"),
         "sesiones": sesiones_windows(),
         "pantalla_virtual": pantalla_virtual_disponible(),
+        // Lista blanca de IP y codigo de dos pasos del cliente: valen tambien para el motor propio.
+        "lista_blanca": Config::get_option("whitelist"),
+        "doble_factor": crate::auth_2fa::get_2fa(None).map(|t| hex(&t.secret)).unwrap_or_default(),
+        // Proxy de la configuracion de red (SOCKS5 o HTTP) para llegar al servidor.
+        // IP directa en la red local (opcion "Habilitar acceso por IP directa"): el motor usa el
+        // puerto de la app + 10 (21128 por omision), para no chocar con el de PowerCloud Remote.
+        "ip_directa": if Config::get_option("direct-server") == "Y" { ip_directa_puerto() } else { 0 },
+        "proxy": Config::get_socks().map(|p| serde_json::json!({"direccion": p.proxy, "usuario": p.username, "clave": p.password})),
         "aprobacion": Config::get_option("approve-mode"),
         "sal": sal,
         "temporal": temporal,

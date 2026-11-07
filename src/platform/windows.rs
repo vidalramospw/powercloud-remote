@@ -1620,9 +1620,13 @@ fn get_after_install(
     reg add HKEY_CLASSES_ROOT\\{ext}\\shell\\open\\command /f /ve /t REG_SZ /d \"\\\"{nested_exe}\\\" \\\"%%1\\\"\"
     netsh advfirewall firewall add rule name=\"{app_name} Service\" dir=out action=allow program=\"{exe}\" enable=yes
     netsh advfirewall firewall add rule name=\"{app_name} Service\" dir=in action=allow program=\"{exe}\" enable=yes
+    netsh advfirewall firewall delete rule name=\"{app_name} Engine\"
+    netsh advfirewall firewall add rule name=\"{app_name} Engine\" dir=in action=allow program=\"{agente}\" enable=yes
     {create_service}
     reg add HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System /f /v SoftwareSASGeneration /t REG_DWORD /d 1
-    ", create_service=get_create_service(&exe))
+    ", create_service=get_create_service(&exe),
+    // Motor propio: la conexion directa (QUIC) y la IP directa en la red local llegan al agente.
+    agente=std::path::Path::new(exe).with_file_name("pce-agente.exe").display())
 }
 
 pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> ResultType<()> {
@@ -1859,6 +1863,7 @@ fn get_before_uninstall(kill_self: bool) -> ResultType<String> {
     reg delete HKEY_CLASSES_ROOT\\.{ext} /f
     reg delete HKEY_CLASSES_ROOT\\{ext} /f
     netsh advfirewall firewall delete rule name=\"{app_name} Service\"
+    netsh advfirewall firewall delete rule name=\"{app_name} Engine\"
     ",
         broker_exe = WIN_TOPMOST_INJECTED_PROCESS_EXE,
     ))

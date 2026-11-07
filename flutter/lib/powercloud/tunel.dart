@@ -99,18 +99,38 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
     // comandos del proceso.
     await Process.start(
       visor,
-      ['--id', id, '--tecnico', tecnico, '--relay', await _relay()],
+      [
+        '--id', id, '--tecnico', tecnico, '--relay', await _relay(),
+        // Un "ID" que es una IP (como en el acceso por IP directa de la app): red local, sin servidor.
+        if (_esIp(id)) ...['--directo', id],
+      ],
       environment: {
         'PCE_TOKEN': bind.mainGetLocalOption(key: 'access_token'),
         if (texto.isNotEmpty) 'PCE_CLAVE': texto,
         // El visor guarda solo el hash de la contrasena, cifrado para este usuario de Windows.
         if (recordar) 'PCE_RECORDAR': '1',
+        ...await _proxy(),
       },
       mode: ProcessStartMode.detached,
     );
   } catch (e) {
     showToast('$e');
   }
+}
+
+bool _esIp(String id) =>
+    RegExp(r'^(\d{1,3}(\.\d{1,3}){3}(:\d+)?|\[?[0-9a-fA-F:]+\]?(:\d+)?)$').hasMatch(id) &&
+    (id.contains('.') || id.contains(':'));
+
+/// Proxy de la configuracion de red de la app (SOCKS5 o HTTP) para el motor propio.
+Future<Map<String, String>> _proxy() async {
+  final s = await bind.mainGetSocks();
+  if (s.isEmpty || s[0].isEmpty) return {};
+  return {
+    'PCE_PROXY': s[0],
+    if (s.length > 1 && s[1].isNotEmpty) 'PCE_PROXY_USUARIO': s[1],
+    if (s.length > 2 && s[2].isNotEmpty) 'PCE_PROXY_CLAVE': s[2],
+  };
 }
 
 Future<String> _relay() async {
@@ -191,6 +211,7 @@ void pcAbrirTunel(String id) {
           environment: {
             'PCE_CLAVE': clave.text,
             'PCE_TOKEN': bind.mainGetLocalOption(key: 'access_token'),
+            ...await _proxy(),
           },
         );
       } catch (e) {
