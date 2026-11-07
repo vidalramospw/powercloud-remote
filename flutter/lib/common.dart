@@ -2601,6 +2601,17 @@ connect(BuildContext context, String id,
   id = id.replaceAll(' ', '');
   // PowerCloud: solo tecnicos con sesion iniciada pueden conectarse a otros equipos.
   if (!await pcExigirSesion()) return;
+  // Motor propio: invitacion de otro tecnico ("inv-<id>-<codigo>") y soporte rapido sin instalar
+  // (ID de 10 cifras que empieza en 7).
+  final invitacion = RegExp(r'^inv-(\d{9,10})-([A-Za-z0-9]{16,})$').firstMatch(id);
+  if (invitacion != null && isWindows && pcRutaVisor() != null) {
+    pcUnirseInvitacion(invitacion.group(1)!, invitacion.group(2)!);
+    return;
+  }
+  if (RegExp(r'^7\d{9}$').hasMatch(id) && isWindows && pcRutaVisor() != null) {
+    pcAbrirEscritorioPropio(id);
+    return;
+  }
   final pcId = await pcResolveAlias(id);
   if (pcId == null) return;
   id = pcId;

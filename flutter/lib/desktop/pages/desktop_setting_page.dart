@@ -1297,6 +1297,11 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
             _OptionCheckBox(context, 'Enable remote configuration modification',
                 kOptionAllowRemoteConfigModification,
                 enabled: enabled, fakeValue: fakeValue),
+            // PowerCloud: scripts, inventario y administracion desde la consola web.
+            if (isWindows)
+              _OptionCheckBox(context, 'Allow PowerCloud console tasks (scripts and inventory)',
+                  'allow-console-tasks',
+                  enabled: true),
           ],
         ),
       ]);

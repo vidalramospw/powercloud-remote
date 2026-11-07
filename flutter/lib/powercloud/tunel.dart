@@ -125,6 +125,30 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
   }
 }
 
+/// Entrar a una sesion abierta por otro tecnico con su invitacion (codigo de un uso).
+Future<void> pcUnirseInvitacion(String id, String codigo) async {
+  final visor = pcRutaVisor();
+  if (visor == null) return;
+  final tecnico = gFFI.userModel.userName.value.isNotEmpty
+      ? gFFI.userModel.userName.value
+      : Platform.localHostname;
+  try {
+    await Process.start(
+      visor,
+      ['--id', id, '--tecnico', tecnico, '--relay', await _relay()],
+      environment: {
+        'PCE_TOKEN': bind.mainGetLocalOption(key: 'access_token'),
+        'PCE_RECONEXION': codigo,
+        ...await _proxy(),
+        'PCE_ID_PROPIO': await bind.mainGetMyId(),
+      },
+      mode: ProcessStartMode.detached,
+    );
+  } catch (e) {
+    showToast('$e');
+  }
+}
+
 /// El visor tiene guardada (cifrada) una contraseña para este equipo.
 Future<bool> _tieneRecordada(String visor, String id) async {
   try {

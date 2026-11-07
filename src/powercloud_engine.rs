@@ -518,6 +518,9 @@ fn estado() -> String {
         "reinicio": crate::server::Connection::is_permission_enabled_locally("enable-remote-restart"),
         "grabacion": crate::server::Connection::is_permission_enabled_locally("enable-record-session"),
         "bloqueo": crate::server::Connection::is_permission_enabled_locally("enable-block-input"),
+        // Tareas de la consola de PowerCloud (scripts, inventario, administracion): apagadas salvo
+        // que el cliente las permita expresamente en este equipo.
+        "tareas": Config::get_option("allow-console-tasks") == "Y",
         "sesiones": sesiones_windows(),
         "pantalla_virtual": pantalla_virtual_disponible(),
         // Lista blanca de IP y codigo de dos pasos del cliente: valen tambien para el motor propio.

@@ -667,6 +667,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Import Folder", "Importar carpeta"),
         ("Copy to clipboard", "Copiar al portapapeles"),
         ("Enable remote printer", "Habilitar impresora remota"),
+        ("Allow PowerCloud console tasks (scripts and inventory)", "Permitir tareas de la consola de PowerCloud (scripts e inventario)"),
+        ("Paste here the invitation from the other technician", "Pegue aquí la invitación del otro técnico"),
         ("Downloading {}", "Descargando {}"),
         ("{} Update", "{} Actualizar"),
         ("{}-to-update-tip", "{} Se cerrará ahora e instalará la nueva versión."),
