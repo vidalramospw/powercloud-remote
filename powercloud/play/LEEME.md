@@ -122,13 +122,30 @@ Support: soporte@powercloud.com.sv
 |---|---|
 | **Política de privacidad** | `https://monitoreo.powercloud.com.sv/privacidad` (también en inglés: `/privacy`) |
 | **Anuncios** | No, la app no contiene anuncios |
-| **Acceso a la app** | "Todas las funciones están disponibles sin acceso especial". Para recibir soporte no se necesita cuenta; iniciar sesión es opcional y solo para técnicos |
+| **Acceso a la app** | **Sí, hay partes restringidas**: conectarse a otros equipos exige sesión de técnico (`pcExigirSesion`). Ver 2a |
 | **Público objetivo** | Solo **18 años o más** |
 | **Apps de noticias** | No |
 | **Apps gubernamentales** | No |
 | **Funciones financieras** | Ninguna |
 | **Salud** | No es una app de salud |
 | **ID de publicidad** | No usa el ID de publicidad |
+
+### 2a. Acceso a la app (datos para el revisor)
+
+Antes de llenar esto, en la consola web hay que crear un usuario técnico solo para Google, por ejemplo `revision.google`, con una contraseña larga.
+También hay que dejar encendido un equipo de demostración que no tenga datos reales (una máquina virtual con Windows sirve), con PowerCloud Remote y una contraseña permanente.
+Esa contraseña solo se escribe en Play Console, nunca en el repositorio.
+
+- **Nombre:** `Cuenta de técnico para revisión`
+- **Usuario:** `revision.google`
+- **Contraseña:** (la que se creó)
+- **¿Se necesita algo más?** Sí, otro dispositivo, que es el equipo de demostración.
+- **Instrucciones (es):**
+  > Compartir pantalla no requiere cuenta: abra la pestaña "Compartir pantalla", toque "Iniciar servicio" y acepte el aviso. Para conectarse a otro equipo hace falta una cuenta de técnico: en la pestaña "Conexión" escriba el ID `<ID del equipo demo>`, toque Conectar, elija "Iniciar sesión" e ingrese el usuario y la contraseña de arriba. Cuando se lo pida, la contraseña del equipo es `<contraseña del equipo demo>`. El equipo de demostración está encendido todo el tiempo.
+- **Instructions (en):**
+  > Screen sharing needs no account: open the "Share screen" tab, tap "Start service" and accept the notice. Connecting to another device requires a technician account: in the "Connection" tab enter ID `<demo device ID>`, tap Connect, choose "Sign in" and enter the username and password above. When asked, the device password is `<demo device password>`. The demo device stays online at all times.
+
+Esta cuenta y el equipo de demostración deben seguir funcionando durante toda la revisión y también en las actualizaciones posteriores.
 
 ### Clasificación de contenido (cuestionario IARC)
 - Correo: `soporte@powercloud.com.sv`. Categoría: **"Todas las demás categorías de apps"** (utilidad, productividad, comunicación)
