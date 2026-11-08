@@ -1027,11 +1027,17 @@ class RecentPeerCard extends BasePeerCard {
       menuItems.add(_tcpTunnelingAction(context));
     }
     if (isDesktop && peer.platform == kPeerPlatformWindows && pcRutaVisor() != null) {
+      // Con el motor propio por defecto, la otra opcion es el motor anterior (y al reves).
+      final propio = pcMotorPropioPredeterminado();
       menuItems.add(MenuEntryButton<String>(
         childBuilder: (TextStyle? style) => Text(
-            translate('Remote desktop (PowerCloud Engine, test)'),
+            translate(propio
+                ? 'Connect with the previous engine'
+                : 'Remote desktop (PowerCloud Engine)'),
             style: style),
-        proc: () => pcAbrirEscritorioPropio(peer.id),
+        proc: () => propio
+            ? connect(context, peer.id, motorAnterior: true)
+            : pcAbrirEscritorioPropio(peer.id),
         padding: menuPadding,
         dismissOnClicked: true,
       ));

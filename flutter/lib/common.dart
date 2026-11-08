@@ -2584,7 +2584,8 @@ connect(BuildContext context, String id,
     bool forceRelay = false,
     String? password,
     String? connToken,
-    bool? isSharedPassword}) async {
+    bool? isSharedPassword,
+    bool motorAnterior = false}) async {
   if (id == '') return;
   if (!isDesktop || desktopType == DesktopType.main) {
     try {
@@ -2617,6 +2618,18 @@ connect(BuildContext context, String id,
   id = pcId;
   if (!pcIdPermitido(id)) {
     showToast(pcT('Only PowerCloud Remote IDs, aliases or private network IPs can be used'));
+    return;
+  }
+  // Escritorio remoto con el motor propio por defecto (Windows). Si el equipo no esta en el motor
+  // propio (version anterior, otra plataforma), el visor abre solo la conexion de siempre.
+  if (!motorAnterior &&
+      pcMotorPropioPredeterminado() &&
+      !isFileTransfer &&
+      !isViewCamera &&
+      !isTerminal &&
+      !isTcpTunneling &&
+      !isRDP) {
+    pcAbrirEscritorioPropio(id, clave: password, respaldo: true);
     return;
   }
   // Tunel de PowerCloud Engine: si el conector viaja con esta instalacion, reemplaza al de siempre.

@@ -32,10 +32,23 @@ String? pcRutaVisor() {
   return File(ruta).existsSync() ? ruta : null;
 }
 
-/// Escritorio remoto propio de PowerCloud Engine (etapa de prueba). Pide la contrasena del equipo
+/// Opcion local: usar el motor anterior (RustDesk) para el escritorio remoto.
+const kPcOpcionMotorAnterior = 'pc-motor-anterior';
+
+/// El escritorio remoto se abre con el motor propio (Windows con el visor y sin la opcion de
+/// volver al motor anterior).
+bool pcMotorPropioPredeterminado() =>
+    Platform.isWindows &&
+    pcRutaVisor() != null &&
+    bind.mainGetLocalOption(key: kPcOpcionMotorAnterior) != 'Y';
+
+/// Escritorio remoto propio de PowerCloud Engine. Pide la contrasena del equipo
 /// (como la conexion de siempre): con ella entra de una, tambien sin nadie frente al equipo; vacia,
 /// la persona frente al equipo acepta en pantalla. Abre el visor en su propia ventana.
-Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
+///
+/// [clave]: contrasena ya conocida (libreta de direcciones), sin preguntarla. [respaldo]: si el
+/// equipo no esta en el motor propio, el visor abre la conexion de siempre.
+Future<void> pcAbrirEscritorioPropio(String idOAlias, {String? clave, bool respaldo = false}) async {
   final visor = pcRutaVisor();
   if (visor == null) return;
   if (!await pcExigirSesion()) return;
@@ -43,9 +56,9 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
   if (id == null) return;
   // Con una contraseña recordada en esta PC para este equipo se entra directo, sin preguntar
   // (si deja de servir, el visor la olvida y la proxima vez se pide de nuevo).
-  var texto = '';
+  var texto = clave ?? '';
   var recordar = bind.mainGetLocalOption(key: 'pc-engine-recordar') == 'Y';
-  if (!await _tieneRecordada(visor, id)) {
+  if (texto.isEmpty && !await _tieneRecordada(visor, id)) {
     final clave = TextEditingController();
     var oculto = true;
     final aceptado = await gFFI.dialogManager.show<bool>((setState, close, context) {
@@ -114,6 +127,7 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias) async {
         if (texto.isNotEmpty) 'PCE_CLAVE': texto,
         // El visor guarda solo el hash de la contrasena, cifrado para este usuario de Windows.
         if (recordar) 'PCE_RECORDAR': '1',
+        if (respaldo) 'PCE_RESPALDO': '1',
         ...await _proxy(),
         // ID de esta PC: permite "Intercambiar lados" (el equipo se conecta a esta PC).
         'PCE_ID_PROPIO': await bind.mainGetMyId(),

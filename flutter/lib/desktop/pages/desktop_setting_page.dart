@@ -538,6 +538,10 @@ class _GeneralState extends State<_General> {
     final showAutoUpdate = (isWindows && bind.mainIsInstalled()) ||
     (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient());
     final children = <Widget>[
+      if (isWindows && !incomingOnly && pcRutaVisor() != null)
+        _OptionCheckBox(context, 'Use the previous engine for remote desktop',
+            kPcOpcionMotorAnterior,
+            isServer: false),
       if (!isWeb && !incomingOnly)
         _OptionCheckBox(context, 'Confirm before closing multiple tabs',
             kOptionEnableConfirmClosingTabs,
