@@ -925,6 +925,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Remote desktop (PowerCloud Engine, test)", "Escritorio remoto (PowerCloud Engine, prueba)"),
         ("Remote desktop (PowerCloud Engine)", "Escritorio remoto (PowerCloud Engine)"),
         ("Connect with the previous engine", "Conectar con el motor anterior"),
+        ("Receive test versions (beta channel)", "Recibir versiones de prueba (canal beta)"),
         ("Use the previous engine for remote desktop", "Usar el motor anterior para el escritorio remoto"),
         ("PowerCloud remote desktop to %s", "Escritorio remoto PowerCloud a %s"),
         ("Leave it empty to use the remembered one, or so the person at the device accepts", "Déjela vacía para usar la recordada o para que la persona frente al equipo acepte"),

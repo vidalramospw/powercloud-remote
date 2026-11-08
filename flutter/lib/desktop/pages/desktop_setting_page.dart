@@ -2621,6 +2621,11 @@ class _AboutState extends State<_About> {
                   child: Text('${translate('Version')}: $kPcVersion')
                       .marginSymmetric(vertical: 4.0)),
               const PcBuscarActualizaciones().marginSymmetric(vertical: 6.0),
+              if (isWindows)
+                _OptionCheckBox(context, 'Receive test versions (beta channel)',
+                    kPcOpcionCanalBeta,
+                    isServer: false,
+                    update: (_) => PcActualizador.instancia.revisar()),
               SelectionArea(
                   child: Text('${translate('Build Date')}: $buildDate')
                       .marginSymmetric(vertical: 4.0)),

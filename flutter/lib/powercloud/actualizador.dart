@@ -26,6 +26,9 @@ import 'version.dart';
 
 const _cadaCuanto = Duration(hours: 4);
 
+/// Opcion local: recibir tambien las versiones de prueba (canal beta).
+const kPcOpcionCanalBeta = 'pc-canal-beta';
+
 class PcVersionPublicada {
   final String version, nombre, sha256, firmante, notas, url;
   final int tamano;
@@ -72,7 +75,9 @@ class PcActualizador {
   Future<PcVersionPublicada?> revisar({bool manual = false}) async {
     try {
       final api = await bind.mainGetApiServer();
-      final resp = await http.get(Uri.parse('$api/api/descargas/actual'));
+      // Canal beta (Ajustes > Acerca de): tambien las versiones de prueba si son mas nuevas.
+      final beta = bind.mainGetLocalOption(key: kPcOpcionCanalBeta) == 'Y';
+      final resp = await http.get(Uri.parse('$api/api/descargas/actual${beta ? '?canal=beta' : ''}'));
       if (resp.statusCode != 200) throw pcT('The server responded %s', resp.statusCode);
       final j = jsonDecode(decode_http_response(resp));
       if (j is! Map<String, dynamic> || j['error'] != null) {
