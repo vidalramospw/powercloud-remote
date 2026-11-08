@@ -155,6 +155,10 @@ def main() -> int:
     reemplazar("flutter/pubspec.yaml", "version: 1.5.1+69", f"version: 1.5.1+{build}")
     reemplazar("flutter/lib/powercloud/version.dart", "const kPcVersion = '1.5.1.0';",
                f"const kPcVersion = '1.5.1.{build}';")
+    # La version completa tambien va al servidor (sysinfo): con ella se aplica la version minima
+    # permitida. Las que reportan solo "1.5.1" son anteriores a este control.
+    reemplazar("src/hbbs_http/sync.rs", 'v["version"] = json!(crate::VERSION);',
+               f'v["version"] = json!("1.5.1.{build}");')
     print(f"  version PowerCloud: 1.5.1.{build}")
 
     # 5. Iconos y logos: se copian solo los que existan en powercloud/activos
