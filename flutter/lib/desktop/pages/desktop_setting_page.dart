@@ -1302,6 +1302,11 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
               _OptionCheckBox(context, 'Allow PowerCloud console tasks (scripts and inventory)',
                   'allow-console-tasks',
                   enabled: true),
+            // PowerCloud: ventanas de bancos y contrasenas en las grabaciones (apagado por seguridad).
+            if (isWindows)
+              _OptionCheckBox(context, 'Show sensitive windows (banking, passwords) in session recordings',
+                  'allow-recording-sensitive',
+                  enabled: true),
           ],
         ),
       ]);

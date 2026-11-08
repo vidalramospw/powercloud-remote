@@ -521,6 +521,8 @@ fn estado() -> String {
         // Tareas de la consola de PowerCloud (scripts, inventario, administracion): apagadas salvo
         // que el cliente las permita expresamente en este equipo.
         "tareas": Config::get_option("allow-console-tasks") == "Y",
+        // Ventanas sensibles (bancos, contrasenas) en las grabaciones: apagado salvo que el cliente lo permita.
+        "grabar_sensibles": Config::get_option("allow-recording-sensitive") == "Y",
         "sesiones": sesiones_windows(),
         "pantalla_virtual": pantalla_virtual_disponible(),
         // Lista blanca de IP y codigo de dos pasos del cliente: valen tambien para el motor propio.
