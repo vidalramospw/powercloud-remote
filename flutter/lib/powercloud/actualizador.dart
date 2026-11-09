@@ -31,9 +31,7 @@ const _cadaCuanto = Duration(hours: 4);
 const kPcOpcionCanalBeta = 'pc-canal-beta';
 
 /// Llave publica de publicacion de versiones (ECDSA P-256, x e y en base64). Cada instalador lleva
-/// su firma de "PCR1
-<version>
-<SHA-256>" y sin una firma valida no se instala: aunque alguien
+/// su firma de "PCR1 / version / SHA-256" y sin una firma valida no se instala: aunque alguien
 /// tomara el servidor de descargas no podria repartir un instalador falso ni uno viejo como nuevo.
 const _llavePublicacionX = 'KwJVpH0dPCbQDoYGPnh8KCbuvlrjiMsvTv/4Zp9z2ks=';
 const _llavePublicacionY = 'CVFMfwmHf0rCawGKwltHHTQtcR96gduXhKlMikYnExg=';
