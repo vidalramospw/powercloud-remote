@@ -338,6 +338,8 @@ pub fn set_peer_option(id: String, name: String, value: String) {
     if value.is_empty() {
         c.options.remove(&name);
     } else {
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        crate::powercloud_engine::completar_reciente(&mut c, &name);
         c.options.insert(name, value);
     }
     c.store(&id);

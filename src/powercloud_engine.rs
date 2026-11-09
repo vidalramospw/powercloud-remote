@@ -46,6 +46,15 @@ lazy_static::lazy_static! {
 /// administrador), igual que el "Si" de un UAC. Los <> no son validos en usuarios de Windows.
 pub const APROBACION_ADMIN: &str = "<pc-aprobacion-admin>";
 
+/// Sesion abierta con el visor propio (la app marca "pc-ultima-conexion"): la lista de recientes
+/// borra los equipos sin plataforma, que solo guarda la conexion de siempre. El agente propio es de
+/// Windows.
+pub fn completar_reciente(c: &mut hbb_common::config::PeerConfig, opcion: &str) {
+    if opcion == "pc-ultima-conexion" && c.info.platform.is_empty() {
+        c.info.platform = "Windows".to_owned();
+    }
+}
+
 pub fn es_aprobacion_admin(terminal: bool, usuario: &str) -> bool {
     terminal && usuario.trim() == APROBACION_ADMIN
 }
