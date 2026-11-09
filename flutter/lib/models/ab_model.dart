@@ -432,6 +432,21 @@ class AbModel {
     return res;
   }
 
+  /// PowerCloud: el nombre del equipo es uno solo. Al renombrar (en cualquier pestana) se cambia
+  /// tambien en todas las libretas que lo tienen y en las que se puede escribir.
+  Future<void> changeAliasEverywhere({required String id, required String alias}) async {
+    for (final name in idExistIn(id)) {
+      final ab = addressbooks[name];
+      if (ab == null || !ab.canWrite()) continue;
+      try {
+        await ab.changeAlias(id: id, alias: alias);
+        await pullNonLegacyAfterChange(name: name);
+      } catch (_) {}
+    }
+    currentAbPeers.refresh();
+    _saveCache();
+  }
+
   Future<bool> changeNote({required String id, required String note}) async {
     bool res = await current.changeNote(id: id, note: note);
     await pullNonLegacyAfterChange();

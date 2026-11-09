@@ -809,11 +809,10 @@ abstract class BasePeerCard extends StatelessWidget {
             oldName: oldName,
             onSubmit: (String newName) async {
               if (newName != oldName) {
-                if (tab == PeerTabIndex.ab) {
-                  await gFFI.abModel.changeAlias(id: id, alias: newName);
-                  await bind.mainSetPeerAlias(id: id, alias: newName);
-                } else {
-                  await bind.mainSetPeerAlias(id: id, alias: newName);
+                // PowerCloud: un solo nombre por equipo, en esta PC y en sus libretas.
+                await bind.mainSetPeerAlias(id: id, alias: newName);
+                await gFFI.abModel.changeAliasEverywhere(id: id, alias: newName);
+                if (tab != PeerTabIndex.ab) {
                   showToast(translate('Successful'));
                   _update();
                 }
