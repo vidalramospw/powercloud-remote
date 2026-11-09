@@ -847,6 +847,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("With an alias, the PowerCloud technician connects by typing name@domain instead of the ID. You must still accept each connection.", "Con el alias, el técnico de PowerCloud se conecta escribiendo nombre@dominio en lugar del ID. Igual deberá aceptar cada conexión."),
         ("Domain", "Dominio"),
         ("Domain registration code", "Código de registro del dominio"),
+        ("Support", "Soporte"),
         ("Use the registration code", "Usar el código de registro"),
         ("It will be authorized with the technician session open in this app.", "Se autoriza con la sesión de técnico abierta en esta app."),
         ("Sign in with a technician user of the domain organization. The session is not kept on this device.", "Entre con un usuario de técnico de la organización del dominio. La sesión no queda abierta en este equipo."),

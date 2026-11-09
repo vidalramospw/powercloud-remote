@@ -17,6 +17,7 @@ import 'package:flutter_hbb/utils/http_service.dart' as http;
 
 import '../common.dart';
 import '../common/widgets/login.dart';
+import 'config_remota.dart';
 import 'textos.dart';
 import '../models/platform_model.dart';
 
@@ -294,7 +295,7 @@ class _PcAliasBoardState extends State<PcAliasBoard> {
     final nombre =
         TextEditingController(text: partes.length == 2 ? partes[0] : '');
     final dominio = TextEditingController(
-        text: partes.length == 2 ? partes[1] : kPcDominioPublico);
+        text: partes.length == 2 ? partes[1] : pcDominioPredeterminado(kPcDominioPublico));
     final codigo = TextEditingController();
     final usuario = TextEditingController();
     final clave = TextEditingController();
