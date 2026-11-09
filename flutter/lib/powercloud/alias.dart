@@ -134,7 +134,7 @@ Future<String?> pcResolveAlias(String id) async {
 }
 
 Future<Map<String, dynamic>> _llamarEquipo(
-    String ruta, Map<String, dynamic> extra) async {
+    String ruta, Map<String, dynamic> extra, {bool conSesion = false}) async {
   final api = await bind.mainGetApiServer();
   final body = {
     'id': await bind.mainGetMyId(),
@@ -142,7 +142,10 @@ Future<Map<String, dynamic>> _llamarEquipo(
     ...extra,
   };
   final resp = await http.post(Uri.parse('$api$ruta'),
-      headers: {'Content-Type': 'application/json'}, body: jsonEncode(body));
+      headers: conSesion
+          ? {...getHttpHeaders(), 'Content-Type': 'application/json'}
+          : {'Content-Type': 'application/json'},
+      body: jsonEncode(body));
   return _json(resp);
 }
 
@@ -256,8 +259,13 @@ class _PcAliasBoardState extends State<PcAliasBoard> {
     final dominio = TextEditingController(
         text: partes.length == 2 ? partes[1] : kPcDominioPublico);
     final codigo = TextEditingController();
+    final usuario = TextEditingController();
+    final clave = TextEditingController();
     var msg = '';
     var enProceso = false;
+    // Autorizar con un usuario de tecnico de la organizacion en lugar del codigo del dominio.
+    var autenticar = false;
+    final haySesion = bind.mainGetLocalOption(key: 'access_token').isNotEmpty;
 
     gFFI.dialogManager.show((setState, close, context) {
       Future<void> guardar() async {
@@ -275,11 +283,16 @@ class _PcAliasBoardState extends State<PcAliasBoard> {
           enProceso = true;
         });
         try {
+          // Con la sesion de tecnico de esta app se autoriza sin pedir nada; si no, con usuario y
+          // contrasena que solo se usan para esta autorizacion (no se inicia sesion en este equipo).
           final json = await _llamarEquipo('/api/alias/registrar', {
             'alias': n,
             'dominio': d,
-            if (codigo.text.trim().isNotEmpty) 'codigo': codigo.text.trim(),
-          });
+            if (!autenticar && codigo.text.trim().isNotEmpty) 'codigo': codigo.text.trim(),
+            if (autenticar && !haySesion) 'usuario': usuario.text.trim(),
+            if (autenticar && !haySesion) 'clave': clave.text,
+          }, conSesion: autenticar && haySesion);
+          clave.clear();
           final a = json['alias'];
           if (a is String && a.isNotEmpty) {
             await bind.mainSetLocalOption(key: 'powercloud-alias', value: a);
@@ -353,12 +366,44 @@ class _PcAliasBoardState extends State<PcAliasBoard> {
               ],
             ),
             if (esPrivado) const SizedBox(height: 16),
-            if (esPrivado)
+            if (esPrivado && !autenticar)
               TextField(
                 controller: codigo,
                 decoration: InputDecoration(
                     labelText: pcT('Domain registration code'),
                     hintText: 'XXXX-XXXX-XXXX'),
+              ),
+            if (esPrivado && autenticar && haySesion)
+              Text(pcT('It will be authorized with the technician session open in this app.')),
+            if (esPrivado && autenticar && !haySesion) ...[
+              Text(pcT('Sign in with a technician user of the domain organization. The session is not kept on this device.')),
+              const SizedBox(height: 8),
+              TextField(
+                controller: usuario,
+                autofocus: true,
+                decoration: InputDecoration(labelText: translate('Username')),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: clave,
+                obscureText: true,
+                decoration: InputDecoration(labelText: translate('Password')),
+                onSubmitted: (_) => guardar(),
+              ),
+            ],
+            if (esPrivado)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: enProceso
+                      ? null
+                      : () => setState(() {
+                            autenticar = !autenticar;
+                            msg = '';
+                          }),
+                  icon: Icon(autenticar ? Icons.vpn_key_outlined : Icons.person_outline, size: 18),
+                  label: Text(autenticar ? pcT('Use the registration code') : pcT('Authenticate')),
+                ),
               ),
             if (msg.isNotEmpty)
               Padding(
