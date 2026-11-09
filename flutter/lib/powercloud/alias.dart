@@ -107,6 +107,43 @@ String pcLineaTarjeta(String id, String usuarioEquipo) {
   return usuarioEquipo.isEmpty ? alias : '$alias · $usuarioEquipo';
 }
 
+/// Texto de la tarjeta en cuadricula: el alias de PowerCloud arriba, destacado, y usuario@equipo
+/// abajo; sin alias, solo el equipo.
+Widget pcTextoTarjeta(String id, String usuarioEquipo) {
+  final alias = bind.mainGetPeerOptionSync(id: id, key: kPcOpcionAlias);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (alias.isNotEmpty)
+        Text(alias,
+            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis),
+      if (usuarioEquipo.isNotEmpty)
+        Text(usuarioEquipo,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis),
+    ],
+  );
+}
+
+/// Nombre con que se muestra un equipo en el visor del motor propio: el nombre personal que le puso
+/// el tecnico, si no el alias de PowerCloud, si no nada (el visor muestra el ID).
+String pcNombreEquipo(String id) {
+  final personal = bind.mainGetPeerOptionSync(id: id, key: 'alias');
+  if (personal.trim().isNotEmpty) return personal.trim();
+  return bind.mainGetPeerOptionSync(id: id, key: kPcOpcionAlias);
+}
+
+/// Deja el equipo en "Sesiones recientes" al conectarse con el motor propio (la conexion la hace
+/// el visor aparte, que no pasa por la lista de la app).
+Future<void> pcRegistrarReciente(String id) async {
+  await bind.mainSetPeerOption(
+      id: id, key: 'pc-ultima-conexion', value: DateTime.now().toUtc().toIso8601String());
+  bind.mainLoadRecentPeers();
+}
+
 Future<String?> pcResolveAlias(String id) async {
   if (!pcIsAlias(id)) return id;
   if (bind.mainGetLocalOption(key: 'access_token').isEmpty) {

@@ -119,6 +119,8 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias, {String? clave, bool respa
       visor,
       [
         '--id', id, '--tecnico', tecnico, '--relay', await _relay(),
+        // Pestana del visor: nombre personal, si no el alias, si no el ID.
+        if (pcNombreEquipo(id).isNotEmpty) ...['--nombre', pcNombreEquipo(id)],
         // Un "ID" que es una IP (como en el acceso por IP directa de la app): red local, sin servidor.
         if (_esIp(id)) ...['--directo', id],
       ],
@@ -134,6 +136,7 @@ Future<void> pcAbrirEscritorioPropio(String idOAlias, {String? clave, bool respa
       },
       mode: ProcessStartMode.detached,
     );
+    await pcRegistrarReciente(id);
   } catch (e) {
     showToast('$e');
   }

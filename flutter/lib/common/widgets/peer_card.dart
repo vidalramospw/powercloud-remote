@@ -333,14 +333,12 @@ class _PeerCardState extends State<_PeerCard>
                                     child: Tooltip(
                                       message: name,
                                       waitDuration: const Duration(seconds: 1),
-                                      child: Text(
-                                        name,
-                                        style: const TextStyle(
-                                            color: Colors.white70,
-                                            fontSize: 12),
-                                        textAlign: TextAlign.center,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      // PowerCloud: alias arriba (destacado) y el equipo abajo.
+                                      child: pcTextoTarjeta(
+                                          peer.id,
+                                          hideUsernameOnCard == true
+                                              ? peer.hostname
+                                              : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}'),
                                     ),
                                   ),
                                 ],
