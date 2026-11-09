@@ -2,8 +2,9 @@
 //
 // - Consulta el portal de descargas de PowerCloud (/api/descargas/actual) al abrir y cada 4 h.
 // - Muestra la version instalada y, si hay una mas nueva, un aviso con "Actualizar".
-// - Descarga al temporal, verifica el SHA-256 publicado (y la firma Authenticode si la version
-//   publicada esta firmada) y la aplica:
+// - Descarga al temporal, verifica el SHA-256 publicado, la firma de PowerCloud (obligatoria: llave
+//   de publicacion grabada en la app, ver [_llavePublicacionX]) y la firma Authenticode si la version
+//   publicada la tiene, y la aplica:
 //     * instalado: ejecuta el nuevo .exe con --update (mecanismo de RustDesk; pide UAC)
 //     * portable : cierra los procesos de esta copia y abre la nueva
 // Nada se actualiza sin que la persona presione "Actualizar".
@@ -29,8 +30,16 @@ const _cadaCuanto = Duration(hours: 4);
 /// Opcion local: recibir tambien las versiones de prueba (canal beta).
 const kPcOpcionCanalBeta = 'pc-canal-beta';
 
+/// Llave publica de publicacion de versiones (ECDSA P-256, x e y en base64). Cada instalador lleva
+/// su firma de "PCR1
+<version>
+<SHA-256>" y sin una firma valida no se instala: aunque alguien
+/// tomara el servidor de descargas no podria repartir un instalador falso ni uno viejo como nuevo.
+const _llavePublicacionX = 'KwJVpH0dPCbQDoYGPnh8KCbuvlrjiMsvTv/4Zp9z2ks=';
+const _llavePublicacionY = 'CVFMfwmHf0rCawGKwltHHTQtcR96gduXhKlMikYnExg=';
+
 class PcVersionPublicada {
-  final String version, nombre, sha256, firmante, notas, url;
+  final String version, nombre, sha256, firmante, notas, url, firma;
   final int tamano;
   PcVersionPublicada(Map<String, dynamic> j)
       : version = (j['version'] ?? '').toString(),
@@ -39,6 +48,7 @@ class PcVersionPublicada {
         firmante = (j['firmante'] ?? '').toString(),
         notas = (j['notas'] ?? '').toString(),
         url = (j['url'] ?? '/descargas/PowerCloudRemote.exe').toString(),
+        firma = (j['firma'] ?? '').toString(),
         tamano = j['tamano'] is int ? j['tamano'] as int : 0;
 }
 
@@ -131,18 +141,36 @@ class PcActualizador {
     return archivo.path;
   }
 
-  /// SHA-256 igual al publicado y, si la version publicada esta firmada, firma valida.
+  /// SHA-256 igual al publicado, firma de PowerCloud valida y, si la version publicada tiene
+  /// firma Authenticode, que sea valida.
   Future<void> verificar(PcVersionPublicada v, String ruta) async {
+    // La firma y la version van dentro del comando: solo se aceptan con su forma exacta.
+    if (!RegExp(r'^\d+(\.\d+){1,3}$').hasMatch(v.version) ||
+        !RegExp(r'^[A-Za-z0-9+/]{80,100}={0,2}$').hasMatch(v.firma)) {
+      throw pcT('This version is not signed by PowerCloud. It was not installed.');
+    }
     final r = ruta.replaceAll("'", "''");
     final res = await Process.run('powershell', [
       '-NoProfile', '-NonInteractive', '-Command',
-      "\$h=(Get-FileHash -Algorithm SHA256 -LiteralPath '$r').Hash; "
-          "\$s=(Get-AuthenticodeSignature -LiteralPath '$r').Status; Write-Output \"\$h|\$s\"",
+      "\$h=(Get-FileHash -Algorithm SHA256 -LiteralPath '$r').Hash.ToUpperInvariant(); "
+          "\$s=(Get-AuthenticodeSignature -LiteralPath '$r').Status; "
+          "\$p=New-Object System.Security.Cryptography.ECParameters; "
+          "\$p.Curve=[System.Security.Cryptography.ECCurve+NamedCurves]::nistP256; "
+          "\$q=New-Object System.Security.Cryptography.ECPoint; "
+          "\$q.X=[Convert]::FromBase64String('$_llavePublicacionX'); "
+          "\$q.Y=[Convert]::FromBase64String('$_llavePublicacionY'); \$p.Q=\$q; "
+          "\$e=[System.Security.Cryptography.ECDsa]::Create(\$p); "
+          "\$m=[Text.Encoding]::UTF8.GetBytes(\"PCR1`n${v.version}`n\$h\"); "
+          "\$f=\$e.VerifyData(\$m, [Convert]::FromBase64String('${v.firma}'), [System.Security.Cryptography.HashAlgorithmName]::SHA256); "
+          "Write-Output \"\$h|\$s|\$f\"",
     ]);
     final partes = res.stdout.toString().trim().split('|');
-    if (partes.length != 2) throw pcT('Could not verify the downloaded file');
+    if (partes.length != 3) throw pcT('Could not verify the downloaded file');
     if (v.sha256.isEmpty || partes[0].toUpperCase() != v.sha256) {
       throw pcT('The downloaded file does not match the published one (SHA-256). It was not installed.');
+    }
+    if (partes[2] != 'True') {
+      throw pcT('This version is not signed by PowerCloud. It was not installed.');
     }
     if (v.firmante.isNotEmpty && partes[1] != 'Valid') {
       throw pcT('The digital signature of the file is not valid (%s). It was not installed.', partes[1]);

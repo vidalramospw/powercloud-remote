@@ -854,6 +854,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Could not verify the downloaded file", "No se pudo verificar el archivo descargado"),
         ("The downloaded file does not match the published one (SHA-256). It was not installed.", "El archivo descargado no coincide con el publicado (SHA-256). No se instaló."),
         ("The digital signature of the file is not valid (%s). It was not installed.", "La firma digital del archivo no es válida (%s). No se instaló."),
+        ("This version is not signed by PowerCloud. It was not installed.", "Esta versión no tiene la firma de PowerCloud. No se instaló."),
         ("The Windows permission was canceled. The update was not installed.", "Se canceló el permiso de Windows. No se instaló la actualización."),
         ("Windows could not start the update (code %s).", "Windows no pudo iniciar la actualización (código %s)."),
         ("PowerCloud Remote version %s", "PowerCloud Remote versión %s"),

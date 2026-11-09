@@ -29,7 +29,9 @@ param(
     [string]$Notas = "",
     [string]$Servidor = "https://monitoreo.powercloud.com.sv:21114",
     [switch]$NoPublicar,
-    [switch]$PermitirSinFirma
+    [switch]$PermitirSinFirma,
+    # Llave de publicacion de versiones (firma de PowerCloud que exige el actualizador).
+    [string]$LlaveVersiones = (Join-Path $PSScriptRoot "..\..\PowerCloud.Api\secretos\llave-publicacion.json")
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,6 +59,14 @@ if ($sig.Status -eq "Valid") {
     throw "El archivo no tiene una firma valida ($($sig.Status)). Firmelo con firmar.ps1 o use -PermitirSinFirma."
 }
 
+Paso "Firma de PowerCloud"
+$firmador = Join-Path $PSScriptRoot "..\..\PowerCloud.Api\herramientas\Firmar-Version.ps1"
+if (-not (Test-Path $LlaveVersiones)) { throw "No esta la llave de publicacion de versiones ($LlaveVersiones). Sin firma la app no se actualiza." }
+if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "La version debe tener 4 numeros (ej. 1.5.1.136): '$Version'." }
+$firmaVersion = & $firmador -Archivo $Archivo -Version $Version -Llave $LlaveVersiones
+Remove-Item "$Archivo.firma" -ErrorAction SilentlyContinue
+Write-Host "    Firmada para la version $Version" -ForegroundColor Green
+
 $clave = $env:POWERCLOUD_PUBLICACION
 if (-not $clave) {
     $seguro = Read-Host "Clave de publicacion" -AsSecureString
@@ -76,6 +86,7 @@ try {
     $form.Add($contenido, "archivo", $info.Name)
     $form.Add((New-Object System.Net.Http.StringContent($Version)), "version")
     $form.Add((New-Object System.Net.Http.StringContent($Notas)), "notas")
+    $form.Add((New-Object System.Net.Http.StringContent($firmaVersion)), "firma")
     $form.Add((New-Object System.Net.Http.StringContent((-not $NoPublicar).ToString().ToLower())), "actual")
     $resp = $cliente.PostAsync("$Servidor/api/portal/descargas", $form).GetAwaiter().GetResult()
     $cuerpo = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
