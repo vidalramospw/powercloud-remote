@@ -2625,6 +2625,11 @@ class _AboutState extends State<_About> {
                 _OptionCheckBox(context, 'Receive test versions (beta channel)',
                     kPcOpcionCanalBeta,
                     isServer: false,
+                    // Apagado por omision: la regla general de opciones lo daria por encendido.
+                    optGetter: () =>
+                        bind.mainGetLocalOption(key: kPcOpcionCanalBeta) == 'Y',
+                    optSetter: (k, v) =>
+                        bind.mainSetLocalOption(key: k, value: v ? 'Y' : ''),
                     update: (_) => PcActualizador.instancia.revisar()),
               SelectionArea(
                   child: Text('${translate('Build Date')}: $buildDate')
