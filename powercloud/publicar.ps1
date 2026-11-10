@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Sube una version de PowerCloud Remote al portal de descargas de PowerCloud.
 
@@ -31,10 +31,11 @@ param(
     [switch]$NoPublicar,
     [switch]$PermitirSinFirma,
     # Llave de publicacion de versiones (firma de PowerCloud que exige el actualizador).
-    [string]$LlaveVersiones = (Join-Path $PSScriptRoot "..\..\PowerCloud.Api\secretos\llave-publicacion.json")
+    [string]$LlaveVersiones = ""
 )
 
 $ErrorActionPreference = "Stop"
+if (-not $LlaveVersiones) { $LlaveVersiones = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..\..\PowerCloud.Api\secretos\llave-publicacion.json" }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 function Paso($t) { Write-Host "`n==> $t" -ForegroundColor Cyan }
 
