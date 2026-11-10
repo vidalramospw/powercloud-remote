@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Descarga el portable de PowerCloud Remote desde GitHub Actions y lo firma con el
     certificado Certum (SimplySign) instalado en este equipo.
@@ -38,6 +38,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if (-not $Salida) { $Salida = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..irmados" }
 function Paso($t) { Write-Host "`n==> $t" -ForegroundColor Cyan }
 
 # 1. Certificado
